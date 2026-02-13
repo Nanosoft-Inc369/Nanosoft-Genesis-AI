@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Genesis AI Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: radial-gradient(circle at top right, #1e1b4b, #09090b);
+            color: #f4f4f5;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .gemini-gradient {
+            background: linear-gradient(135deg, #9333ea 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .gemini-star {
+            fill: url(#starGradient);
+            filter: drop-shadow(0 0 8px rgba(147, 51, 234, 0.5));
+        }
+
+        .message-bubble {
+            max-width: 90%;
+            border-radius: 20px;
+            padding: 14px 18px;
+            margin-bottom: 16px;
+            animation: slideUp 0.3s ease-out;
+            line-height: 1.6;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .user-msg { background: rgba(59, 130, 246, 0.2); align-self: flex-end; border-bottom-right-radius: 4px; }
+        .ai-msg { background: rgba(255, 255, 255, 0.05); align-self: flex-start; border-bottom-left-radius: 4px; }
+
+        pre {
+            background: #000;
+            padding: 1rem;
+            border-radius: 12px;
+            overflow-x: auto;
+            margin: 10px 0;
+            border: 1px solid #333;
+        }
+
+        #chat-container::-webkit-scrollbar { width: 4px; }
+        #chat-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+
+        .loader {
+            display: flex;
+            gap: 4px;
+            padding: 10px;
+        }
+        .dot { width: 8px; height: 8px; background: #9333ea; border-radius: 50%; animation: pulse 1.5s infinite; }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+    </style>
+</head>
+<body>
+
+    <!-- SVG GRADIENT DEFINITION -->
+    <svg width="0" height="0" style="position:absolute">
+        <defs>
+            <linearGradient id="starGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style="stop-color:#c084fc;stop-opacity:1" />
+                <stop offset="100%" style="stop-color:#6366f1;stop-opacity:1" />
+            </linearGradient>
+        </defs>
+    </svg>
+
+    <!-- SETUP -->
+    <div id="setup" class="w-full max-w-md glass rounded-[40px] p-10 text-center flex flex-col gap-8 shadow-2xl">
+        <svg viewBox="0 0 24 24" class="w-20 h-20 mx-auto gemini-star">
+            <path d="M12 2L14.85 9.15L22 12L14.85 14.85L12 22L9.15 14.85L2 12L9.15 9.15L12 2Z"/>
+        </svg>
+        <div>
+            <h1 class="text-4xl font-extrabold gemini-gradient">Genesis AI</h1>
+            <p class="text-gray-400 mt-2">Next-gen intelligence at your fingertips.</p>
+        </div>
+        <input type="text" id="user-name" placeholder="What should I call you?" 
+            class="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all text-center text-lg">
+        <button onclick="init()" class="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold py-4 rounded-2xl transition-all shadow-xl active:scale-95">
+            Get Started
+        </button>
+    </div>
+
+    <!-- MAIN INTERFACE -->
+    <div id="main" class="hidden w-full max-w-4xl h-[90vh] glass rounded-[40px] flex flex-col shadow-2xl overflow-hidden">
+        <!-- Header -->
+        <div class="px-8 py-6 border-b border-white/5 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <svg viewBox="0 0 24 24" class="w-8 h-8 gemini-star">
+                    <path d="M12 2L14.85 9.15L22 12L14.85 14.85L12 22L9.15 14.85L2 12L9.15 9.15L12 2Z"/>
+                </svg>
+                <h2 class="text-xl font-bold">Genesis AI <span class="text-xs font-normal opacity-50 ml-2">v2.0</span></h2>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="location.reload()" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/5 transition-colors">
+                    <i class="fas fa-trash-alt opacity-50"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Chat -->
+        <div id="chat-container" class="flex-1 overflow-y-auto p-8 flex flex-col"></div>
+
+        <!-- Input -->
+        <div class="p-6 bg-white/5 border-t border-white/5">
+            <div class="max-w-3xl mx-auto relative">
+                <input type="text" id="input" placeholder="Ask anything or try 'Generate an image of...'" 
+                    class="w-full bg-black/40 border border-white/10 rounded-3xl pl-6 pr-14 py-4 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all">
+                <button id="send" class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-purple-600 rounded-2xl flex items-center justify-center hover:bg-purple-500 transition-all shadow-lg">
+                    <i class="fas fa-arrow-up text-white"></i>
+                </button>
+            </div>
+            <div class="flex justify-center gap-6 mt-4 opacity-40 text-[10px] tracking-widest uppercase">
+                <span>Code Generation</span>
+                <span>Image Creation</span>
+                <span>Real-time Logic</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = "";
+        let name = "";
+
+        const init = () => {
+            name = document.getElementById('user-name').value.trim() || "User";
+            document.getElementById('setup').classList.add('hidden');
+            document.getElementById('main').classList.remove('hidden');
+            addMessage(`Welcome back, ${name}. I am Genesis. I can generate code, create images, and solve complex problems. What's on your mind?`, 'ai');
+        };
+
+        const addMessage = (content, role, isImage = false, isCode = false) => {
+            const container = document.getElementById('chat-container');
+            const div = document.createElement('div');
+            div.className = `message-bubble ${role === 'user' ? 'user-msg' : 'ai-msg'}`;
+            
+            if (isImage) {
+                div.innerHTML = `<img src="${content}" class="rounded-xl max-w-full h-auto mb-2 border border-white/10 shadow-lg">
+                                <a href="${content}" download="genesis-art.png" class="text-xs text-purple-400 hover:underline"><i class="fas fa-download mr-1"></i>Download Artwork</a>`;
+            } else if (isCode) {
+                const safeCode = content.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                const codeId = "code-" + Date.now();
+                div.innerHTML = `<div class="text-xs opacity-50 mb-2">Generated Code:</div>
+                                <pre id="${codeId}"><code>${safeCode}</code></pre>
+                                <div class="flex gap-4 mt-3">
+                                    <button onclick="downloadCode('${codeId}')" class="text-xs bg-white/10 px-3 py-1.5 rounded-lg hover:bg-white/20 transition-all"><i class="fas fa-download mr-1"></i>Download</button>
+                                    <button onclick="previewCode('${codeId}')" class="text-xs bg-purple-600 px-3 py-1.5 rounded-lg hover:bg-purple-500 transition-all"><i class="fas fa-play mr-1"></i>Preview</button>
+                                </div>`;
+            } else {
+                div.innerText = content;
+            }
+
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        };
+
+        const showLoading = () => {
+            const loader = document.createElement('div');
+            loader.id = 'temp-loader';
+            loader.className = 'ai-msg message-bubble loader';
+            loader.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+            document.getElementById('chat-container').appendChild(loader);
+        };
+
+        const handleAction = async () => {
+            const val = document.getElementById('input').value.trim();
+            if (!val) return;
+
+            addMessage(val, 'user');
+            document.getElementById('input').value = '';
+            showLoading();
+
+            try {
+                // Determine if Image Generation is requested
+                if (val.toLowerCase().includes('generate an image') || val.toLowerCase().includes('create an image')) {
+                    const imgRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`, {
+                        method: 'POST',
+                        body: JSON.stringify({ instances: { prompt: val }, parameters: { sampleCount: 1 } })
+                    });
+                    const imgData = await imgRes.json();
+                    document.getElementById('temp-loader').remove();
+                    const b64 = `data:image/png;base64,${imgData.predictions[0].bytesBase64Encoded}`;
+                    addMessage(b64, 'ai', true);
+                } 
+                // Default Text/Code Generation
+                else {
+                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: `User Name: ${name}. Task: ${val}. If the user asks for code, provide ONLY the code block. If the user asks a question, answer normally.` }] }]
+                        })
+                    });
+                    const data = await res.json();
+                    document.getElementById('temp-loader').remove();
+                    const text = data.candidates[0].content.parts[0].text;
+                    
+                    const isCode = text.includes('```') || val.toLowerCase().includes('code') || val.toLowerCase().includes('script');
+                    const cleanText = text.replace(/```[a-z]*\n/g, '').replace(/```/g, '');
+                    addMessage(cleanText, 'ai', false, isCode);
+                }
+            } catch (e) {
+                document.getElementById('temp-loader').remove();
+                addMessage("Genesis encountered a processing error. Please check your connection.", 'ai');
+            }
+        };
+
+        window.downloadCode = (id) => {
+            const code = document.getElementById(id).innerText;
+            const blob = new Blob([code], {type: 'text/plain'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'genesis_export.txt';
+            a.click();
+        };
+
+        window.previewCode = (id) => {
+            const code = document.getElementById(id).innerText;
+            const win = window.open('', '_blank');
+            win.document.write(code);
+            win.document.close();
+        };
+
+        document.getElementById('send').onclick = handleAction;
+        document.getElementById('input').onkeypress = (e) => e.key === 'Enter' && handleAction();
+    </script>
+</body>
+</html>
